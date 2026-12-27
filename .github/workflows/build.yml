@@ -1,0 +1,23 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: |
+          xcodebuild -project WorkoutApp.xcodeproj -scheme WorkoutApp -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+      - run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/WorkoutApp.app Payload/
+          zip -r WorkoutApp.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkoutApp
+          path: WorkoutApp.ipa
