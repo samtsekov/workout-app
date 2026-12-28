@@ -34,12 +34,14 @@ button:active{transform:scale(.97)}:focus-visible{outline:3px solid var(--fg);ou
 .four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.four button{padding:18px 0}
 #screen button[aria-pressed="true"]{background:var(--fg);color:#fff}
 select{width:100%;font:800 17px Montserrat,system-ui,sans-serif;color:var(--fg);background:var(--card2);border:0;border-radius:18px;padding:16px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 14px 18px;padding:6px;border-radius:99px;background:var(--fg)}
-nav button{background:none;color:#fff;padding:14px 2px;font-size:13px}nav button[aria-current="true"]{background:#fff;color:#000}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0 14px 18px;padding:6px;border-radius:99px;background:var(--fg)}
+nav button{background:none;color:#fff;padding:14px 0;font-size:11px}nav button[aria-current="true"]{background:#fff;color:#000}
 [hidden]{display:none!important}
 input{width:100%;box-sizing:border-box;font:800 16px Montserrat,system-ui,sans-serif;color:var(--fg);background:var(--card2);border:0;border-radius:18px;padding:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chips button{font-size:14px;padding:12px 14px}
 #screen .chips button[aria-pressed="true"]{background:var(--ac);color:#fff}
+textarea{width:100%;box-sizing:border-box;font:600 12px monospace;background:var(--card2);color:var(--fg);border:0;border-radius:16px;padding:12px;-webkit-user-select:text;user-select:text}
+.card h2{margin:0 0 8px}
 </style>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -59,6 +61,8 @@ let db;try{db=JSON.parse(localStorage.getItem("wk3"))}catch(e){}
 if(!db||!Array.isArray(db.sets))db=demo();
 if(!Array.isArray(db.plans))db.plans=DEF;
 if(!Array.isArray(db.own))db.own=[];
+if(!Array.isArray(db.body))db.body=[];
+if(db.auto===undefined)db.auto=true;
 let PLANS=db.plans,picked=[],pname="";
 const exList=()=>[...new Set([...DEF,...PLANS].flatMap(p=>p[2]).concat(db.own))];
 const save=()=>{try{localStorage.setItem("wk3",JSON.stringify(db))}catch(e){}};
@@ -66,13 +70,51 @@ let alertMsg="",tab="home",plan=null,step=0,w=20,r=8,end=0,total=db.rest||90,cha
 const exName=()=>PLANS[plan][2][step];
 const today=e=>db.sets.filter(x=>x.d===ago(0)&&(!e||x.ex===e));
 // двойная прогрессия: сначала растут повторы (до 12), потом вес
-function advice(ex){const old=db.sets.filter(x=>x.ex===ex&&x.d<ago(0));
+function base(ex){const old=db.sets.filter(x=>x.ex===ex&&x.d<ago(0));
  if(!old.length)return{w:20,r:8,title:"Подбираем вес",why:"Возьмите вес, с которым сделаете 8 повторов и останется запас ещё на 2."};
  const d=old.map(x=>x.d).sort().pop(),a=old.filter(x=>x.d===d),top=Math.max(...a.map(x=>x.w)),min=Math.min(...a.filter(x=>x.w===top).map(x=>x.r)),last=`В прошлый раз: ${top} кг, минимум ${min} повт.`;
  if(!top)return{w:0,r:min+1,title:"Добавьте повтор",why:last};
  if(min>=12){const st=["Присед","Становая тяга","Жим ногами"].includes(ex)?5:2.5;return{w:top+st,r:8,title:"Пора поднять вес",why:last+` Прибавляем ${st} кг.`}}
  if(min<6)return{w:Math.round(top*.9/2.5)*2.5,r:8,title:"Немного сбавим",why:last+" Это тяжеловато."};
  return{w:top,r:Math.min(12,min+1),title:"Остаёмся на рабочем весе",why:last+" Дойдёте до 12, тогда поднимем."}}
+// ---- аналитика ----
+const BIG=["Присед","Становая тяга","Жим лёжа","Жим стоя","Жим ногами"];
+const GROUP={"Жим лёжа":"Грудь","Жим гантелей":"Грудь","Разводка":"Грудь","Французский жим":"Руки","Подъём на бицепс":"Руки","Становая тяга":"Спина","Тяга блока":"Спина","Подтягивания":"Спина","Присед":"Ноги","Жим ногами":"Ноги","Выпады":"Ноги","Жим стоя":"Плечи","Скручивания":"Пресс"};
+const days=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const restFor=e=>BIG.includes(e)?180:90;
+const restSec=()=>db.auto&&plan!==null&&PLANS[plan]?restFor(exName()):db.rest;
+const rm=x=>x.r>1?x.w*(1+x.r/30):x.w;
+const deloading=()=>db.deload&&days(db.deload,ago(0))<7;
+const sessions=e=>[...new Set(db.sets.filter(x=>x.ex===e&&x.d<ago(0)).map(x=>x.d))].sort();
+function stuck(e){const d=sessions(e).slice(-3);if(d.length<3)return false;
+ const q=d.map(k=>Math.max(...db.sets.filter(x=>x.ex===e&&x.d===k).map(rm)));return q[1]<=q[0]&&q[2]<=q[0]&&q[0]>0}
+function advice(e){const a=base(e),old=sessions(e);if(!old.length)return a;
+ const top=Math.max(...db.sets.filter(x=>x.ex===e&&x.d===old[old.length-1]).map(x=>x.w)),cut=k=>Math.round(top*k/2.5)*2.5;
+ if(deloading())return{w:cut(.85),r:8,title:"Разгрузочная неделя",why:"Лёгкие подходы, чтобы восстановиться. Не работайте до отказа."};
+ if(top&&stuck(e))return{w:cut(.9),r:10,title:"Застой: шаг назад",why:"Три тренировки без роста. Сбавьте вес, наберите повторы и снова идите вверх. Проверьте сон и еду."};
+ return a}
+function calendar(){const first=db.sets.map(x=>x.d).sort()[0];if(!first)return{week:0,deloadIn:6,testIn:8};
+ const from=db.deload&&days(db.deload,ago(0))>=7?db.deload:first;
+ return{week:Math.floor(days(first,ago(0))/7)+1,deloadIn:Math.max(0,6-Math.floor(days(from,ago(0))/7)),testIn:8-Math.floor(days(first,ago(0))/7)%8}}
+const bodyNow=()=>db.body.length?db.body[db.body.length-1].v:0;
+function burn(d){const a=db.sets.filter(x=>x.d===d),t=a.map(x=>x.id).filter(x=>x>1e12);
+ const min=t.length>1?Math.min(150,(Math.max(...t)-Math.min(...t))/6e4+3):a.length*3;
+ return{min:Math.round(min),kcal:Math.round(5*(bodyNow()||75)*min/60)}}
+function trend(){const b=db.body.filter(x=>days(x.d,ago(0))<=28);if(b.length<2)return null;
+ const a=b[0],z=b[b.length-1],n=days(a.d,z.d);return n<7?null:(z.v-a.v)/n*7}
+function analysis(){const c=calendar(),week=db.sets.filter(x=>days(x.d,ago(0))<7),all=[...new Set(db.sets.map(x=>x.d))],w7=all.filter(d=>days(d,ago(0))<7),kc=w7.reduce((n,d)=>n+burn(d).kcal,0),t=trend();
+ const groups=["Грудь","Спина","Ноги","Плечи","Руки","Пресс"].map(g=>[g,week.filter(x=>GROUP[x.ex]===g).length]);
+ const done=exList().filter(e=>db.sets.some(x=>x.ex===e));
+ const row=(a,b)=>`<div class="list"><span>${a}</span><b>${b}</b></div>`;
+ const note=t===null?"Взвешивайтесь 2–3 раза в неделю утром. Тренд появится через неделю.":Math.abs(t)<0.15?"Вес держится на месте.":t<0?(-t>bodyNow()*.01?"Вес уходит быстрее 1% в неделю. Это много: ешьте достаточно и при сомнениях спросите врача.":"Вес плавно снижается."):"Вес растёт.";
+ return`<h1>Анализ</h1>
+ <div class="card"><h2>План цикла</h2>${row("Неделя тренировок",c.week||"—")}${row("Разгрузка",deloading()?"идёт сейчас":c.deloadIn?"через "+c.deloadIn+" нед.":"пора")}${row("Проверка максимума",c.testIn>=8?"через 8 нед.":"через "+c.testIn+" нед.")}<p class="mut">Разгрузка: неделя с весом около 85%. Максимум проверяйте после разгрузки, на 3–5 повторов и со страхующим.</p><button data-a="deload" style="width:100%">${deloading()?"Закончить разгрузку":"Начать разгрузку"}</button></div>
+ <div class="card"><h2>Подходы за 7 дней</h2>${groups.map(([g,n])=>row(g,n+(n<10?" · мало":n>20?" · много":" · норма"))).join("")}<p class="mut">Ориентир для роста: примерно 10–20 подходов на группу в неделю. Новичку хватает и меньше.</p></div>
+ <div class="card"><h2>Что делать дальше</h2>${done.map(e=>{const a=advice(e);return`<div class="list"><span><b>${esc(e)}</b><br><span class="mut">${a.title} · отдых ${clock(restFor(e))}</span></span><b>${a.w?a.w+"×":""}${a.r}</b></div>`}).join("")||'<p class="mut">Появится после первых тренировок.</p>'}</div>
+ <div class="card"><h2>Вес тела</h2><div class="num">${bodyNow()?bodyNow()+" кг":"—"}</div>${t===null?"":`<div>${t>0?"+":""}${t.toFixed(2)} кг в неделю</div>`}<p class="mut">${note}</p>${db.body.slice(-5).reverse().map(x=>row(fmt(x.d),x.v+" кг")).join("")}<input id="bw" type="number" step="0.1" placeholder="Вес сегодня, кг" style="margin-block:10px"><button data-a="body" style="width:100%">Сохранить вес</button></div>
+ <div class="card"><h2>Расход за 7 дней</h2><div class="num">≈ ${kc} ккал</div><p class="mut">Грубая оценка по весу и длительности, ошибка может быть большой. Это примерно ${Math.round(kc/7.7)} г жировой ткани: на вес сильнее влияет питание.${bodyNow()?"":" Пока вес не указан, считаем для 75 кг."}</p></div>
+ <div class="card"><h2>Расчётный максимум</h2>${done.map(e=>{const m=Math.max(...db.sets.filter(x=>x.ex===e).map(rm));return m?row(esc(e),"≈ "+Math.round(m)+" кг"):""}).join("")||'<p class="mut">Пока пусто.</p>'}</div>
+ <div class="card"><h2>Резервная копия</h2><textarea id="backup" rows="3" placeholder="Здесь появится копия. Сюда же вставьте её для восстановления."></textarea><div class="two" style="margin-top:8px"><button data-a="export">Создать копию</button><button data-a="import">Восстановить</button></div><p class="mut" id="bmsg">Скопируйте текст в «Заметки», чтобы не потерять записи.</p></div>`}
 function load(){const t=today(exName()).pop(),a=advice(exName());w=t?t.w:a.w;r=t?t.r:a.r}
 const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 const left=()=>Math.max(0,Math.ceil((end-Date.now())/1000));
@@ -83,13 +125,14 @@ function chart(){const by={};db.sets.filter(x=>x.ex===chartEx).forEach(x=>by[x.d
  if(!p.length)return'<p class="mut">Сделайте первый подход, и здесь появится график.</p>';
  return`<div style="display:flex;gap:10px;align-items:flex-end;height:250px">${p.map(d=>`<div style="flex:1;text-align:center"><b>${by[d]}</b><div style="height:${by[d]/mx*180+6}px;border-radius:14px;background:var(--ac);margin-block:6px"></div><span class="mut">${fmt(d)}</span></div>`).join("")}</div>`}
 const V={
+coach:analysis,
 home(){const col=["#7b4dff","#00a86b","#0a7cff","#ff4d17"];if(!PLANS.length)return`<h1>Привет!</h1><button class="pri" data-t="plans">Создать программу</button>`;
  const last=db.sets[db.sets.length-1],li=last?PLANS.findIndex(p=>p[2].includes(last.ex)):-1,next=(li+1)%PLANS.length;
  const name=n=>esc(n).replace(" и ","<br>и ");
  return`<h1>Привет!<br>В зал?</h1><button class="hero grow" data-plan="${next}"><span>СЕГОДНЯ ПО ПЛАНУ</span><b>${name(PLANS[next][0])}</b><svg viewBox="0 0 120 60" fill="#fff" aria-hidden="true"><rect x="4" y="18" width="9" height="24" rx="4"/><rect x="15" y="6" width="14" height="48" rx="6"/><rect x="29" y="26" width="62" height="8"/><rect x="91" y="6" width="14" height="48" rx="6"/><rect x="107" y="18" width="9" height="24" rx="4"/></svg><em>НАЧАТЬ</em></button>${PLANS.map(([n,i,l],k)=>k===next?"":`<button class="row" data-plan="${k}"><div><b>${esc(n)}</b><span>Упражнений: ${l.length}</span></div><i style="color:${col[k%4]}">›</i></button>`).join("")}${db.sets.some(x=>x.demo)?'<div class="mut">Внутри есть примеры данных для показа.</div>':""}`},
 work(){const l=PLANS[plan][2],n=today(exName()).length,rest=end>0;
  const head=`<div class="two"><button data-a="exit">← Выйти</button><button data-a="next">${step<l.length-1?"Следующее →":"Закончить ✓"}</button></div><div class="dots">${l.map((e,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div><div><div class="mut">Упражнение ${step+1} из ${l.length}</div><h1>${esc(exName())}</h1></div>`;const a=advice(exName());
- if(rest)return head+`<div class="card grow" style="display:flex;flex-direction:column;justify-content:center;gap:20px"><div id="ring">${ring()}</div><div class="two"><button data-a="plus">+30 секунд</button><button data-a="skip">Дальше</button></div><div class="mut" style="text-align:center">Отдых по умолчанию:</div><div class="four">${[60,90,120,180].map(s=>`<button data-time="${s}" aria-pressed="${s===db.rest}">${clock(s)}</button>`).join("")}</div></div><div class="card mut">Сделано подходов: ${n}</div>`;
+ if(rest)return head+`<div class="card grow" style="display:flex;flex-direction:column;justify-content:center;gap:20px"><div id="ring">${ring()}</div><div class="two"><button data-a="plus">+30 секунд</button><button data-a="skip">Дальше</button></div><div class="mut" style="text-align:center">Отдых по умолчанию:</div><div class="four">${[60,90,120,180].map(s=>`<button data-time="${s}" aria-pressed="${!db.auto&&s===db.rest}">${clock(s)}</button>`).join("")}</div><button data-a="auto" aria-pressed="${db.auto}">Авто: ${clock(restFor(exName()))} для этого упражнения</button></div><div class="card mut">Сделано подходов: ${n}</div>`;
  return head+`<div class="card" style="border:3px solid var(--ac)"><div class="mut">Совет на сегодня</div><h2>${a.title}: ${a.w?a.w+" кг × ":""}${a.r}</h2><div class="mut">${a.why}</div></div><div class="two"><div class="card adj"><div class="mut">Вес, кг</div><div class="num">${w}</div><div class="two"><button data-w="-2.5" aria-label="Меньше вес">−</button><button data-w="2.5" aria-label="Больше вес">+</button></div></div><div class="card adj"><div class="mut">Повторы</div><div class="num">${r}</div><div class="two"><button data-r="-1" aria-label="Меньше повторов">−</button><button data-r="1" aria-label="Больше повторов">+</button></div></div></div>
  <div class="card grow"><h2>Ваши подходы сегодня</h2>${today(exName()).map((x,i)=>`<div class="list"><span>Подход ${i+1}</span><b>${x.w} кг × ${x.r}</b><button data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join("")||'<p class="mut">1. Выставьте вес и повторы.<br>2. Сделайте подход.<br>3. Нажмите оранжевую кнопку, и запустится отдых.</p>'}</div><button class="pri" data-a="done">Подход сделан ✓</button>`},
 plans(){return`<h1>Мои<br>программы</h1><div class="card">${PLANS.map((p,k)=>`<div class="list"><span><b>${esc(p[0])}</b><br><span class="mut">${p[2].map(esc).join(", ")}</span></span><button data-drop="${k}" aria-label="Удалить программу">✕</button></div>`).join("")||'<span class="mut">Программ пока нет.</span>'}</div>
@@ -97,7 +140,7 @@ plans(){return`<h1>Мои<br>программы</h1><div class="card">${PLANS.ma
 stats(){const days=[...new Set(db.sets.map(x=>x.d))].sort().reverse();
  return`<h1>Ваш прогресс</h1><div class="two"><div class="card"><div class="num">${days.length}</div><div class="mut">тренировок всего</div></div><div class="card"><div class="num">${db.sets.length}</div><div class="mut">подходов всего</div></div></div><div class="card"><select id="ex" aria-label="Упражнение">${exList().map(e=>`<option${e===chartEx?" selected":""}>${esc(e)}</option>`).join("")}</select><h2 style="margin-block:14px">Максимальный вес, кг</h2>${chart()}</div><div class="card"><div class="mut">В следующий раз</div><h2>${advice(chartEx).title}: ${advice(chartEx).w?advice(chartEx).w+" кг × ":""}${advice(chartEx).r}</h2></div><h2>История</h2><div class="card">${days.slice(0,8).map(d=>{const a=db.sets.filter(x=>x.d===d);return`<div class="list"><b>${fmt(d)}</b><span class="mut">${[...new Set(a.map(x=>x.ex))].length} упр. · ${a.length} подх.</span></div>`}).join("")||'<span class="mut">Пока пусто.</span>'}</div><button data-a="clear">${sure?"Нажмите ещё раз, чтобы удалить всё":"Очистить все записи"}</button>`}};
 function draw(top){$("screen").innerHTML=V[tab]()+(tab==="plans"&&typeof alertMsg!=="undefined"&&alertMsg&&!picked.length?`<div class="mut">${alertMsg}</div>`:"");if(top)$("screen").scrollTop=0;
- $("nav").innerHTML=[["home","Тренировка"],["plans","Программы"],["stats","Прогресс"]].map(([t,n])=>`<button data-t="${t}" aria-current="${t===tab||(t==="home"&&tab==="work")}">${n}</button>`).join("")}
+ $("nav").innerHTML=[["home","Тренировка"],["plans","Программы"],["stats","Прогресс"],["coach","Анализ"]].map(([t,n])=>`<button data-t="${t}" aria-current="${t===tab||(t==="home"&&tab==="work")}">${n}</button>`).join("")}
 const go=s=>{total=s;end=Date.now()+s*1000};
 document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;let top=false;
  if(d.a!=="clear")sure=false;
@@ -106,8 +149,17 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
  else if(d.w)w=Math.max(0,w+ +d.w);
  else if(d.r)r=Math.max(1,r+ +d.r);
  else if(d.del)db.sets=db.sets.filter(x=>x.id!=d.del);
- else if(d.time){db.rest=+d.time;go(db.rest)}
- else if(d.a==="done"){db.sets.push({id:Date.now(),ex:exName(),w,r,d:ago(0)});go(db.rest);top=true}
+ else if(d.time){db.auto=false;db.rest=+d.time;go(db.rest)}
+ else if(d.a==="auto"){db.auto=true;go(restSec())}
+ else if(d.a==="deload")db.deload=deloading()?null:ago(0);
+ else if(d.a==="body"){const v=+$("bw").value;if(v>20&&v<400){db.body=db.body.filter(x=>x.d!==ago(0));db.body.push({d:ago(0),v})}}
+ else if(d.a==="export"){$("backup").value=JSON.stringify(db);$("backup").select();return}
+ else if(d.a==="import"){try{const n=JSON.parse($("backup").value);
+   const ok=Array.isArray(n.sets)&&n.sets.every(x=>x&&typeof x.ex==="string"&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&[x.id,x.w,x.r].every(Number.isFinite))&&Array.isArray(n.plans)&&n.plans.every(p=>p&&typeof p[0]==="string"&&Array.isArray(p[2])&&p[2].length&&p[2].every(e=>typeof e==="string"));
+   if(!ok)throw 0;
+   db={sets:n.sets,plans:n.plans,own:(n.own||[]).filter(x=>typeof x==="string"),body:(n.body||[]).filter(x=>x&&Number.isFinite(x.v)&&/^\d{4}-\d\d-\d\d$/.test(x.d)),rest:+n.rest||90,auto:!!n.auto};
+   PLANS=db.plans;plan=null;end=0}catch(err){$("bmsg").textContent="Не получилось: это не похоже на копию.";return}}
+ else if(d.a==="done"){db.sets.push({id:Date.now(),ex:exName(),w,r,d:ago(0)});go(restSec());top=true}
  else if(d.pick)picked=picked.includes(d.pick)?picked.filter(x=>x!==d.pick):[...picked,d.pick];
  else if(d.a==="own"){const n=$("own").value.trim();if(n&&!exList().includes(n)){db.own.push(n);picked.push(n)}}
  else if(d.a==="make"){if(!picked.length){alertMsg="Выберите хотя бы одно упражнение";}else{PLANS.push([pname.trim()||"Моя программа","",picked]);picked=[];pname="";tab="home";top=true}}
