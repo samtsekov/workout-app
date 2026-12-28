@@ -2,6 +2,8 @@ name: Build IPA
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-latest
@@ -21,3 +23,7 @@ jobs:
         with:
           name: WorkoutApp
           path: WorkoutApp.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" WorkoutApp.ipa --title "Тренировки, сборка ${{ github.run_number }}" --notes "Установка через Sideloadly" --latest
