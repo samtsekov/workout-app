@@ -1,0 +1,125 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Тренировки</title>
+<meta name="claude:search" content="Прототип приложения для iPhone: дневник тренировок в зале. Выбор тренировки, крупная кнопка подхода, круговой таймер отдыха, прогресс и история. Тёмный дизайн, есть пример данных.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--page:#dfe2ea;--bg:#eef0f5;--card:#fff;--card2:#e4e7ee;--fg:#0b0c10;--mut:#666a76;--ac:#ff4d17;color-scheme:light}
+body{background:var(--page);color:var(--fg);font:600 16px/1.3 Montserrat,-apple-system,system-ui,sans-serif}
+.wrap{display:flex;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.phone{position:relative;box-sizing:border-box;width:454px;height:970px;flex:none;margin:auto;background:var(--bg);border:7px solid #2b2c33;border-radius:69px;display:flex;flex-direction:column;overflow:hidden}
+.island{position:absolute;top:11px;left:50%;translate:-50% 0;width:126px;height:37px;border-radius:20px;background:#000}
+#screen{flex:1;min-height:0;margin-top:58px;padding:8px 16px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
+#screen>*{flex:none}#screen>.grow{flex:1 0 auto}
+h1{margin:0;font-size:38px;line-height:1;font-weight:900;text-transform:uppercase;letter-spacing:-.02em}
+h2{margin:6px 0 0;font-size:20px;font-weight:900}
+.num{font-size:38px;font-weight:900;font-variant-numeric:tabular-nums}.mut{color:var(--mut);font-size:14px}
+button{font:900 17px Montserrat,-apple-system,system-ui,sans-serif;color:var(--fg);background:var(--card);border:0;border-radius:99px;padding:18px 14px;cursor:pointer}
+button:active{transform:scale(.97)}:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.card{background:var(--card);border-radius:30px;padding:20px}
+.card button,.adj button{background:var(--card2)}
+.pri,.card button[data-a="skip"]{background:var(--ac);color:#fff}.pri{min-height:82px;font-size:21px;text-transform:uppercase}
+.hero{background:var(--ac);color:#fff;border-radius:36px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;text-align:left}
+#screen button.hero{background:var(--ac);color:#fff;border-radius:36px;min-height:330px}
+.hero b{font-size:40px;font-weight:900;line-height:1;text-transform:uppercase}.hero svg{width:66%;align-self:center}
+.hero em{font-style:normal;background:#fff;color:#0b0c10;border-radius:99px;padding:18px;text-align:center;font-size:20px}
+#screen button.row{display:flex;justify-content:space-between;align-items:center;text-align:left;border-radius:30px;padding:0 24px;min-height:104px}
+.row b{display:block;font-size:21px;margin-bottom:4px}.row span{font-size:14px;color:var(--mut);font-weight:600}.row i{font-style:normal;font-size:44px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dots{display:flex;gap:6px}.dots i{flex:1;height:8px;border-radius:9px;background:#cfd3dd}.dots i.on{background:var(--ac)}
+.adj{text-align:center;padding:16px 10px}.adj .num{font-size:60px;margin-block:4px}.adj div.two{gap:8px}.adj button{font-size:28px;padding:10px}
+.list{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-block:13px;border-bottom:2px solid var(--card2);font-variant-numeric:tabular-nums}
+.list:last-child{border:0}.list button{padding:8px 13px;font-size:14px}
+.ring{position:relative;width:100%;max-width:340px;margin:auto}.ring svg{display:block;width:100%;transform:rotate(-90deg)}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center}.ring .num{font-size:68px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.four button{padding:18px 0}
+#screen button[aria-pressed="true"]{background:var(--fg);color:#fff}
+select{width:100%;font:800 17px Montserrat,system-ui,sans-serif;color:var(--fg);background:var(--card2);border:0;border-radius:18px;padding:16px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 14px 18px;padding:6px;border-radius:99px;background:var(--fg)}
+nav button{background:none;color:#fff;padding:14px 2px;font-size:13px}nav button[aria-current="true"]{background:#fff;color:#000}
+[hidden]{display:none!important}
+input{width:100%;box-sizing:border-box;font:800 16px Montserrat,system-ui,sans-serif;color:var(--fg);background:var(--card2);border:0;border-radius:18px;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chips button{font-size:14px;padding:12px 14px}
+#screen .chips button[aria-pressed="true"]{background:var(--ac);color:#fff}
+</style>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.wrap{display:block;padding:0;height:100%}.phone{width:100%;height:100%;border:0;border-radius:0}.island{display:none}
+#screen{margin-top:env(safe-area-inset-top)}nav{margin-bottom:max(12px,env(safe-area-inset-bottom))}
+</style>
+<div class="wrap"><div class="phone" id="phone"><div class="island"></div><div id="screen"></div><nav id="nav"></nav></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const DEF=[["Грудь и трицепс","💪",["Жим лёжа","Жим гантелей","Разводка","Французский жим"]],["Спина и бицепс","🏋️",["Становая тяга","Подтягивания","Тяга блока","Подъём на бицепс"]],["Ноги и плечи","🦵",["Присед","Жим ногами","Выпады","Жим стоя"]],["Всё тело","🔥",["Присед","Жим лёжа","Тяга блока","Скручивания"]]];
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return iso(d)};
+const fmt=d=>d.split("-").reverse().slice(0,2).join(".");
+const demo=()=>({sets:[],rest:90});
+let db;try{db=JSON.parse(localStorage.getItem("wk3"))}catch(e){}
+if(!db||!Array.isArray(db.sets))db=demo();
+if(!Array.isArray(db.plans))db.plans=DEF;
+if(!Array.isArray(db.own))db.own=[];
+let PLANS=db.plans,picked=[],pname="";
+const exList=()=>[...new Set([...DEF,...PLANS].flatMap(p=>p[2]).concat(db.own))];
+const save=()=>{try{localStorage.setItem("wk3",JSON.stringify(db))}catch(e){}};
+let alertMsg="",tab="home",plan=null,step=0,w=20,r=8,end=0,total=db.rest||90,chartEx="Жим лёжа",sure=false;
+const exName=()=>PLANS[plan][2][step];
+const today=e=>db.sets.filter(x=>x.d===ago(0)&&(!e||x.ex===e));
+// двойная прогрессия: сначала растут повторы (до 12), потом вес
+function advice(ex){const old=db.sets.filter(x=>x.ex===ex&&x.d<ago(0));
+ if(!old.length)return{w:20,r:8,title:"Подбираем вес",why:"Возьмите вес, с которым сделаете 8 повторов и останется запас ещё на 2."};
+ const d=old.map(x=>x.d).sort().pop(),a=old.filter(x=>x.d===d),top=Math.max(...a.map(x=>x.w)),min=Math.min(...a.filter(x=>x.w===top).map(x=>x.r)),last=`В прошлый раз: ${top} кг, минимум ${min} повт.`;
+ if(!top)return{w:0,r:min+1,title:"Добавьте повтор",why:last};
+ if(min>=12){const st=["Присед","Становая тяга","Жим ногами"].includes(ex)?5:2.5;return{w:top+st,r:8,title:"Пора поднять вес",why:last+` Прибавляем ${st} кг.`}}
+ if(min<6)return{w:Math.round(top*.9/2.5)*2.5,r:8,title:"Немного сбавим",why:last+" Это тяжеловато."};
+ return{w:top,r:Math.min(12,min+1),title:"Остаёмся на рабочем весе",why:last+" Дойдёте до 12, тогда поднимем."}}
+function load(){const t=today(exName()).pop(),a=advice(exName());w=t?t.w:a.w;r=t?t.r:a.r}
+const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const left=()=>Math.max(0,Math.ceil((end-Date.now())/1000));
+function ring(){const s=left(),shown=end?s:total,f=end?s/total:1;
+ return`<div class="ring"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="90" fill="none" stroke="var(--card2)" stroke-width="14"/><circle cx="100" cy="100" r="90" fill="none" stroke="var(--ac)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${565.5*f} 566"/></svg><div><span class="num">${clock(shown)}</span><span class="mut">${end?(s?"отдыхайте":"пора делать подход!"):"готов к запуску"}</span></div></div>`}
+function chart(){const by={};db.sets.filter(x=>x.ex===chartEx).forEach(x=>by[x.d]=Math.max(by[x.d]||0,x.w));
+ const p=Object.keys(by).sort().slice(-6),mx=Math.max(1,...p.map(d=>by[d]));
+ if(!p.length)return'<p class="mut">Сделайте первый подход, и здесь появится график.</p>';
+ return`<div style="display:flex;gap:10px;align-items:flex-end;height:250px">${p.map(d=>`<div style="flex:1;text-align:center"><b>${by[d]}</b><div style="height:${by[d]/mx*180+6}px;border-radius:14px;background:var(--ac);margin-block:6px"></div><span class="mut">${fmt(d)}</span></div>`).join("")}</div>`}
+const V={
+home(){const col=["#7b4dff","#00a86b","#0a7cff","#ff4d17"];if(!PLANS.length)return`<h1>Привет!</h1><button class="pri" data-t="plans">Создать программу</button>`;
+ const last=db.sets[db.sets.length-1],li=last?PLANS.findIndex(p=>p[2].includes(last.ex)):-1,next=(li+1)%PLANS.length;
+ const name=n=>esc(n).replace(" и ","<br>и ");
+ return`<h1>Привет!<br>В зал?</h1><button class="hero grow" data-plan="${next}"><span>СЕГОДНЯ ПО ПЛАНУ</span><b>${name(PLANS[next][0])}</b><svg viewBox="0 0 120 60" fill="#fff" aria-hidden="true"><rect x="4" y="18" width="9" height="24" rx="4"/><rect x="15" y="6" width="14" height="48" rx="6"/><rect x="29" y="26" width="62" height="8"/><rect x="91" y="6" width="14" height="48" rx="6"/><rect x="107" y="18" width="9" height="24" rx="4"/></svg><em>НАЧАТЬ</em></button>${PLANS.map(([n,i,l],k)=>k===next?"":`<button class="row" data-plan="${k}"><div><b>${esc(n)}</b><span>Упражнений: ${l.length}</span></div><i style="color:${col[k%4]}">›</i></button>`).join("")}${db.sets.some(x=>x.demo)?'<div class="mut">Внутри есть примеры данных для показа.</div>':""}`},
+work(){const l=PLANS[plan][2],n=today(exName()).length,rest=end>0;
+ const head=`<div class="two"><button data-a="exit">← Выйти</button><button data-a="next">${step<l.length-1?"Следующее →":"Закончить ✓"}</button></div><div class="dots">${l.map((e,i)=>`<i class="${i<=step?"on":""}"></i>`).join("")}</div><div><div class="mut">Упражнение ${step+1} из ${l.length}</div><h1>${esc(exName())}</h1></div>`;const a=advice(exName());
+ if(rest)return head+`<div class="card grow" style="display:flex;flex-direction:column;justify-content:center;gap:20px"><div id="ring">${ring()}</div><div class="two"><button data-a="plus">+30 секунд</button><button data-a="skip">Дальше</button></div><div class="mut" style="text-align:center">Отдых по умолчанию:</div><div class="four">${[60,90,120,180].map(s=>`<button data-time="${s}" aria-pressed="${s===db.rest}">${clock(s)}</button>`).join("")}</div></div><div class="card mut">Сделано подходов: ${n}</div>`;
+ return head+`<div class="card" style="border:3px solid var(--ac)"><div class="mut">Совет на сегодня</div><h2>${a.title}: ${a.w?a.w+" кг × ":""}${a.r}</h2><div class="mut">${a.why}</div></div><div class="two"><div class="card adj"><div class="mut">Вес, кг</div><div class="num">${w}</div><div class="two"><button data-w="-2.5" aria-label="Меньше вес">−</button><button data-w="2.5" aria-label="Больше вес">+</button></div></div><div class="card adj"><div class="mut">Повторы</div><div class="num">${r}</div><div class="two"><button data-r="-1" aria-label="Меньше повторов">−</button><button data-r="1" aria-label="Больше повторов">+</button></div></div></div>
+ <div class="card grow"><h2>Ваши подходы сегодня</h2>${today(exName()).map((x,i)=>`<div class="list"><span>Подход ${i+1}</span><b>${x.w} кг × ${x.r}</b><button data-del="${x.id}" aria-label="Удалить">✕</button></div>`).join("")||'<p class="mut">1. Выставьте вес и повторы.<br>2. Сделайте подход.<br>3. Нажмите оранжевую кнопку, и запустится отдых.</p>'}</div><button class="pri" data-a="done">Подход сделан ✓</button>`},
+plans(){return`<h1>Мои<br>программы</h1><div class="card">${PLANS.map((p,k)=>`<div class="list"><span><b>${esc(p[0])}</b><br><span class="mut">${p[2].map(esc).join(", ")}</span></span><button data-drop="${k}" aria-label="Удалить программу">✕</button></div>`).join("")||'<span class="mut">Программ пока нет.</span>'}</div>
+ <h2>Новая программа</h2><div class="card"><input id="pname" maxlength="30" placeholder="Название, например «Понедельник»" value="${esc(pname)}"><p class="mut">Нажимайте упражнения в нужном порядке:</p><div class="chips">${exList().map(e=>`<button data-pick="${esc(e)}" aria-pressed="${picked.includes(e)}">${picked.includes(e)?picked.indexOf(e)+1+". ":""}${esc(e)}</button>`).join("")}</div><input id="own" maxlength="30" placeholder="Своё упражнение"><button data-a="own" style="width:100%;margin-top:8px">Добавить упражнение</button></div><button class="pri" data-a="make">Сохранить программу</button>`},
+stats(){const days=[...new Set(db.sets.map(x=>x.d))].sort().reverse();
+ return`<h1>Ваш прогресс</h1><div class="two"><div class="card"><div class="num">${days.length}</div><div class="mut">тренировок всего</div></div><div class="card"><div class="num">${db.sets.length}</div><div class="mut">подходов всего</div></div></div><div class="card"><select id="ex" aria-label="Упражнение">${exList().map(e=>`<option${e===chartEx?" selected":""}>${esc(e)}</option>`).join("")}</select><h2 style="margin-block:14px">Максимальный вес, кг</h2>${chart()}</div><div class="card"><div class="mut">В следующий раз</div><h2>${advice(chartEx).title}: ${advice(chartEx).w?advice(chartEx).w+" кг × ":""}${advice(chartEx).r}</h2></div><h2>История</h2><div class="card">${days.slice(0,8).map(d=>{const a=db.sets.filter(x=>x.d===d);return`<div class="list"><b>${fmt(d)}</b><span class="mut">${[...new Set(a.map(x=>x.ex))].length} упр. · ${a.length} подх.</span></div>`}).join("")||'<span class="mut">Пока пусто.</span>'}</div><button data-a="clear">${sure?"Нажмите ещё раз, чтобы удалить всё":"Очистить все записи"}</button>`}};
+function draw(top){$("screen").innerHTML=V[tab]()+(tab==="plans"&&typeof alertMsg!=="undefined"&&alertMsg&&!picked.length?`<div class="mut">${alertMsg}</div>`:"");if(top)$("screen").scrollTop=0;
+ $("nav").innerHTML=[["home","Тренировка"],["plans","Программы"],["stats","Прогресс"]].map(([t,n])=>`<button data-t="${t}" aria-current="${t===tab||(t==="home"&&tab==="work")}">${n}</button>`).join("")}
+const go=s=>{total=s;end=Date.now()+s*1000};
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;let top=false;
+ if(d.a!=="clear")sure=false;
+ if(d.t){tab=d.t==="home"&&plan!==null?"work":d.t;top=true}
+ else if(d.plan){plan=+d.plan;step=0;end=0;load();tab="work";top=true}
+ else if(d.w)w=Math.max(0,w+ +d.w);
+ else if(d.r)r=Math.max(1,r+ +d.r);
+ else if(d.del)db.sets=db.sets.filter(x=>x.id!=d.del);
+ else if(d.time){db.rest=+d.time;go(db.rest)}
+ else if(d.a==="done"){db.sets.push({id:Date.now(),ex:exName(),w,r,d:ago(0)});go(db.rest);top=true}
+ else if(d.pick)picked=picked.includes(d.pick)?picked.filter(x=>x!==d.pick):[...picked,d.pick];
+ else if(d.a==="own"){const n=$("own").value.trim();if(n&&!exList().includes(n)){db.own.push(n);picked.push(n)}}
+ else if(d.a==="make"){if(!picked.length){alertMsg="Выберите хотя бы одно упражнение";}else{PLANS.push([pname.trim()||"Моя программа","",picked]);picked=[];pname="";tab="home";top=true}}
+ else if(d.drop){PLANS.splice(+d.drop,1);plan=null;end=0}
+ else if(d.a==="plus"){end=Math.max(end,Date.now())+30000;total=Math.max(total,left())}
+ else if(d.a==="skip")end=0;
+ else if(d.a==="exit"){plan=null;end=0;tab="home";top=true}
+ else if(d.a==="next"){end=0;if(step<PLANS[plan][2].length-1){step++;load()}else{plan=null;tab="stats"}top=true}
+ else if(d.a==="clear"){if(sure){db.sets=[];sure=false}else sure=true}
+ save();draw(top)});
+document.addEventListener("input",e=>{if(e.target.id==="pname")pname=e.target.value});
+document.addEventListener("change",e=>{if(e.target.id==="ex"){chartEx=e.target.value;draw()}});
+setInterval(()=>{const el=$("ring");if(el&&end)el.innerHTML=ring()},250);
+draw();
+</script>

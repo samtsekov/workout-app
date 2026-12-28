@@ -1,23 +1,25 @@
 import SwiftUI
+import WebKit
 
 @main
 struct WorkoutApp: App {
     var body: some Scene {
-        WindowGroup { ContentView() }
+        WindowGroup {
+            WebScreen().ignoresSafeArea()
+        }
     }
 }
 
-struct ContentView: View {
-    @AppStorage("count") private var count = 0
-
-    var body: some View {
-        VStack(spacing: 24) {
-            Image(systemName: "dumbbell.fill").font(.system(size: 64))
-            Text("Тренировки").font(.largeTitle.bold())
-            Text("Пробная установка прошла успешно")
-            Button("Отметить тренировку: \(count)") { count += 1 }
-                .buttonStyle(.borderedProminent)
+struct WebScreen: UIViewRepresentable {
+    func makeUIView(context: Context) -> WKWebView {
+        let view = WKWebView()
+        view.scrollView.isScrollEnabled = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        if let url = Bundle.main.url(forResource: "index", withExtension: "html") {
+            view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
         }
-        .padding()
+        return view
     }
+
+    func updateUIView(_ view: WKWebView, context: Context) {}
 }
